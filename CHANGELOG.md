@@ -4,6 +4,19 @@ All notable changes to StoneLib are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.4.0] - 2026-11-23
+
+Additive; nothing breaks. Shared economy and item-persistence helpers, extracted from KringleCrate.
+
+### Added
+
+- New `economy` module: `EconomyService`, a safe wrapper around a Vault economy provider
+  (optional-by-default availability, boolean withdraw/deposit with failure logging, currency
+  formatting). Adds a `provided` VaultAPI dependency.
+- New `storage.ItemCodec`: round-trips an `ItemStack` (and lists of them) to and from a Base64
+  string via the server's own `serializeAsBytes`/`deserializeBytes`, preserving full item
+  metadata and surviving restarts - avoiding the fragile ItemStack-nested-in-a-list YAML shape.
+
 ## [2.3.0] - 2026-10-11
 
 Everything in this release is additive; nothing breaks. Code shared by PixelPost and Gracewave
