@@ -1,5 +1,6 @@
 package dev.anchorlight.stonelib.http;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -9,6 +10,7 @@ public final class RequestBuilder {
     private Request.Method requestMethod;
     private String requestBody;
     private final Map<String, String> headers = new LinkedHashMap<>();
+    private Duration timeout;
 
     public RequestBuilder() {
     }
@@ -66,6 +68,23 @@ public final class RequestBuilder {
     }
 
     /**
+     * Bounds how long the request may take once connected: the time until the response
+     * headers arrive. Without one, a server that accepts the connection and then never
+     * answers blocks {@link Request#execute()} forever (only the 10 second connect timeout
+     * applies). When it expires, {@code execute()} throws and {@code executeAsync()}
+     * completes exceptionally with an {@link java.net.http.HttpTimeoutException} cause.
+     *
+     * @throws IllegalArgumentException if the timeout is null, zero or negative
+     */
+    public RequestBuilder setTimeout(Duration timeout) {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("timeout must be positive.");
+        }
+        this.timeout = timeout;
+        return this;
+    }
+
+    /**
      * @throws IllegalStateException    if the url or method has not been set
      * @throws IllegalArgumentException if the url is not a valid URI
      */
@@ -75,6 +94,6 @@ public final class RequestBuilder {
         } else if (requestMethod == null) {
             throw new IllegalStateException("requestMethod is required.");
         }
-        return new Request(url, requestMethod, requestBody, headers);
+        return new Request(url, requestMethod, requestBody, headers, timeout);
     }
 }
