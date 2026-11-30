@@ -4,6 +4,30 @@ All notable changes to StoneLib are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.4.0] - 2026-11-30
+
+Additive; nothing breaks. Shared economy and item-persistence helpers (extracted from
+KringleCrate), and an optional response timeout for HTTP requests.
+
+### Added
+
+- New `economy` module: `EconomyService`, a safe wrapper around a Vault economy provider
+  (optional-by-default availability, boolean withdraw/deposit with failure logging, currency
+  formatting). Adds a `provided` VaultAPI dependency.
+- New `storage.ItemCodec`: round-trips an `ItemStack` (and lists of them) to and from a Base64
+  string via the server's own `serializeAsBytes`/`deserializeBytes`, preserving full item
+  metadata and surviving restarts - avoiding the fragile ItemStack-nested-in-a-list YAML shape.
+- `RequestBuilder.setTimeout(Duration)` and `Request.getTimeout()`: an optional limit on how long
+  a request waits for the response once connected. Previously only the 10 second connect timeout
+  applied, so a server that accepted the connection and never answered blocked `execute()`
+  forever. On expiry `execute()` throws (cause `HttpTimeoutException`) and `executeAsync()`
+  completes exceptionally. Requests built without one behave exactly as before.
+
+### Notes
+
+- If you shade StoneLib with an include filter, add `economy/**` and `storage/ItemCodec*` to use
+  the new modules.
+
 ## [2.3.2] - 2026-10-11
 
 Build/release fix only; no API or runtime changes from 2.3.0.
