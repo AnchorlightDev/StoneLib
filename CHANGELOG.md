@@ -4,6 +4,18 @@ All notable changes to StoneLib are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+Additive; nothing breaks.
+
+### Added
+
+- `RequestBuilder.setTimeout(Duration)` and `Request.getTimeout()`: an optional limit on how long
+  a request waits for the response once connected. Previously only the 10 second connect timeout
+  applied, so a server that accepted the connection and never answered blocked `execute()`
+  forever. On expiry `execute()` throws (cause `HttpTimeoutException`) and `executeAsync()`
+  completes exceptionally. Requests built without one behave exactly as before.
+
 ## [2.3.0] - 2026-10-11
 
 Everything in this release is additive; nothing breaks. Code shared by PixelPost and Gracewave

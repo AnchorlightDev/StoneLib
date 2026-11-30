@@ -42,6 +42,15 @@ class RequestTest {
             respond(exchange, 200, "{\"success\":true}");
         });
         server.createContext("/missing", exchange -> respond(exchange, 404, "{\"success\":false}"));
+        server.createContext("/stall", exchange -> {
+            try {
+                Thread.sleep(3_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            respond(exchange, 200, "{\"success\":true}");
+        });
+        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
     }
@@ -136,5 +145,46 @@ class RequestTest {
         assertThrows(IllegalArgumentException.class, () -> Request.builder().addHeader("a", null));
         assertThrows(IllegalArgumentException.class,
                 () -> Request.builder().setURL("not a uri").setMethod(Request.Method.GET).build());
+    }
+
+    @Test
+    void timeoutStopsWaitingOnAServerThatNeverAnswers() {
+        Request stalled = Request.builder()
+                .setURL(baseUrl + "/stall")
+                .setMethod(Request.Method.GET)
+                .setTimeout(java.time.Duration.ofMillis(300))
+                .build();
+
+        long start = System.nanoTime();
+        RuntimeException thrown = assertThrows(RuntimeException.class, stalled::execute);
+        long tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertTrue(thrown.getCause() instanceof java.net.http.HttpTimeoutException, String.valueOf(thrown.getCause()));
+        assertTrue(tookMs < 2_500, "returned after " + tookMs + "ms instead of waiting for the server");
+    }
+
+    @Test
+    void asyncTimeoutCompletesExceptionally() {
+        Request stalled = Request.builder()
+                .setURL(baseUrl + "/stall")
+                .setMethod(Request.Method.GET)
+                .setTimeout(java.time.Duration.ofMillis(300))
+                .build();
+
+        java.util.concurrent.ExecutionException thrown = assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> stalled.executeAsync().get(2_500, TimeUnit.MILLISECONDS));
+        assertTrue(thrown.getCause() instanceof java.net.http.HttpTimeoutException, String.valueOf(thrown.getCause()));
+    }
+
+    @Test
+    void timeoutIsOptionalAndValidated() {
+        Request plain = Request.builder().setURL(baseUrl + "/echo").setMethod(Request.Method.GET).build();
+        assertEquals(null, plain.getTimeout());
+        assertEquals(200, plain.execute().getStatusCode());
+
+        assertThrows(IllegalArgumentException.class, () -> Request.builder().setTimeout(null));
+        assertThrows(IllegalArgumentException.class, () -> Request.builder().setTimeout(java.time.Duration.ZERO));
+        assertThrows(IllegalArgumentException.class,
+                () -> Request.builder().setTimeout(java.time.Duration.ofSeconds(-1)));
     }
 }

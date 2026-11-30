@@ -44,6 +44,7 @@ public final class Request {
     private final Method requestMethod;
     private final String requestBody;
     private final Map<String, String> headers;
+    private final Duration timeout;
 
     public static RequestBuilder builder() {
         return new RequestBuilder();
@@ -55,6 +56,15 @@ public final class Request {
      * @throws IllegalArgumentException if the url or method is null, or the url is not a valid URI
      */
     public Request(String url, Method requestMethod, String requestBody, Map<String, String> headers) {
+        this(url, requestMethod, requestBody, headers, null);
+    }
+
+    /**
+     * @param timeout how long to wait for the response once connected, or null for no limit
+     *                (see {@link RequestBuilder#setTimeout(Duration)})
+     */
+    public Request(String url, Method requestMethod, String requestBody, Map<String, String> headers,
+                   Duration timeout) {
         if (url == null) {
             throw new IllegalArgumentException("URL cannot be null");
         } else if (requestMethod == null) {
@@ -71,6 +81,10 @@ public final class Request {
         this.requestMethod = requestMethod;
         this.requestBody = requestBody;
         this.headers = headers == null ? Map.of() : Map.copyOf(headers);
+        if (timeout != null && (timeout.isZero() || timeout.isNegative())) {
+            throw new IllegalArgumentException("timeout must be positive");
+        }
+        this.timeout = timeout;
     }
 
     /**
@@ -101,6 +115,9 @@ public final class Request {
                 .header("Accept", "application/json")
                 .header("Content-Type", "application/json");
         headers.forEach(builder::setHeader);
+        if (timeout != null) {
+            builder.timeout(timeout);
+        }
         builder.method(requestMethod.name(), requestBody == null
                 ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(requestBody));
@@ -113,6 +130,11 @@ public final class Request {
 
     public Method getMethod() {
         return requestMethod;
+    }
+
+    /** The response timeout, or null when the request waits as long as the server takes. */
+    public Duration getTimeout() {
+        return timeout;
     }
 
     @Override
