@@ -78,7 +78,7 @@ repository and dependency to your `pom.xml`:
     <dependency>
         <groupId>com.github.AnchorlightDev</groupId>
         <artifactId>StoneLib</artifactId>
-        <version>v2.3.0</version>
+        <version>v2.4.0</version>
     </dependency>
 </dependencies>
 ```
@@ -624,6 +624,31 @@ JSON `Accept`/`Content-Type` defaults instead of duplicating them, exceptions ke
 `Method` gains `PUT`, `PATCH` and `DELETE`. If you shade StoneLib with an include filter, add
 `dev/anchorlight/stonelib/http/Re*` (or `http/**`).
 
+## What's new in 2.4.0
+
+Everything here is additive; nothing breaks:
+
+- New `economy` module: `EconomyService`, a safe wrapper around a Vault economy provider
+  (optional-by-default availability, boolean withdraw/deposit with failure logging, currency
+  formatting). VaultAPI is a `provided` dependency.
+- New `storage.ItemCodec`: round-trips an `ItemStack` (or a list of them) through a Base64 string
+  using the server's own serializer, so full item metadata survives restarts.
+- `RequestBuilder.setTimeout(Duration)`: an optional limit on how long a request waits for the
+  response once connected. Without one, only the 10 second connect timeout applies, so a server
+  that accepts the connection and never answers blocks `execute()` forever:
+
+  ```java
+  Response res = Request.builder()
+          .setURL(url)
+          .setMethod(Request.Method.GET)
+          .setTimeout(Duration.ofSeconds(10))
+          .build()
+          .execute(); // throws, cause HttpTimeoutException, after 10s
+  ```
+
+If you shade StoneLib with an include filter, add `economy/**` and `storage/ItemCodec*` to use
+the new modules.
+
 ## What's new in 2.3.0
 
 Everything here is additive; nothing breaks. Code shared by PixelPost and Gracewave moved here:
@@ -688,7 +713,7 @@ about what the compiler must READ, and is independent of the Java 21 bytecode it
 mvn clean package
 ```
 
-This produces `target/StoneLib-2.3.0.jar` and a sources jar, and runs the test suite.
+This produces `target/StoneLib-2.4.0.jar` and a sources jar, and runs the test suite.
 
 - `paper-api` versions carry a `-stable` qualifier, so a Maven range like `[26.2.build,)` resolves
   to nothing. Pin an exact version.
