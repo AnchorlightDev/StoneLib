@@ -4,6 +4,28 @@ All notable changes to StoneLib are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.5.0] - 2026-12-07
+
+Additive; nothing breaks. A Model Context Protocol server for offering plugin features to AI
+assistants, extracted from Gracewave.
+
+### Added
+
+- New `mcp` module. `McpServer` handles JSON-RPC 2.0 messages (initialize with version
+  negotiation, ping, tools/list, tools/call, notifications and batches) independent of transport.
+  `McpHttpHandler` serves it on a JDK `HttpServer` path as the Streamable HTTP transport with plain
+  JSON replies: bearer API key compared in constant time, `Origin` checked against an allow list
+  (none by default), `MCP-Protocol-Version` checked, body size capped, 405 for GET and DELETE.
+  `McpTool` carries a description, an argument schema, read-only/destructive/idempotent hints and
+  an availability check made on every request. `McpSchema` builds argument schemas, `McpArgs`
+  reads typed arguments (accepting numbers and booleans sent as strings) and `McpResult` returns
+  text or structured content. A handler that throws `McpToolException` fails with a message the
+  model reads, as a tool result with `isError` rather than a protocol error.
+
+### Notes
+
+- If you shade StoneLib with an include filter, add `mcp/**` to use the new module.
+
 ## [2.4.0] - 2026-11-30
 
 Additive; nothing breaks. Shared economy and item-persistence helpers (extracted from
