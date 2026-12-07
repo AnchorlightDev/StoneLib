@@ -4,6 +4,11 @@ All notable changes to StoneLib are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- `McpArgs.optDouble` refuses `"NaN"` and `"Infinity"`, which `Double.parseDouble` reads but no tool means.
+
 ## [2.5.0] - 2026-12-07
 
 Additive; nothing breaks. A Model Context Protocol server for offering plugin features to AI

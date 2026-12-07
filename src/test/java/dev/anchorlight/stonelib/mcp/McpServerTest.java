@@ -161,6 +161,15 @@ class McpServerTest {
     }
 
     @Test
+    void argsRefuseNumbersThatAreNotFinite() {
+        McpArgs args = new McpArgs(JsonParser.parseString("{\"a\":\"NaN\",\"b\":\"Infinity\",\"c\":\"1.5\"}").getAsJsonObject());
+        assertThrows(McpToolException.class, () -> args.optDouble("a", 0));
+        assertThrows(McpToolException.class, () -> args.optDouble("b", 0));
+        assertThrows(McpToolException.class, () -> args.integer("a"));
+        assertEquals(1.5, args.optDouble("c", 0));
+    }
+
+    @Test
     void toolNamesAreChecked() {
         assertThrows(IllegalArgumentException.class, () -> McpTool.builder("has space"));
     }

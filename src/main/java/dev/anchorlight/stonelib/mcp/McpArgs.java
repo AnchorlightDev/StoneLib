@@ -60,12 +60,16 @@ public final class McpArgs {
         return has(name) ? toInt(name, args.get(name)) : fallback;
     }
 
-    /** An optional number, or {@code fallback} when absent. */
+    /** An optional finite number, or {@code fallback} when absent. */
     public double optDouble(String name, double fallback) {
         if (!has(name)) return fallback;
         JsonElement el = args.get(name);
         try {
-            if (el.isJsonPrimitive()) return Double.parseDouble(el.getAsString().trim());
+            if (el.isJsonPrimitive()) {
+                // Double.parseDouble also reads "NaN" and "Infinity", which no tool means.
+                double d = Double.parseDouble(el.getAsString().trim());
+                if (Double.isFinite(d)) return d;
+            }
         } catch (NumberFormatException ignored) {
             // falls through to the error below
         }
