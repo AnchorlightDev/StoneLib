@@ -34,6 +34,7 @@
   - [Regions](#regions)
   - [Pictures on maps](#pictures-on-maps)
   - [Animated displays](#animated-displays)
+  - [An MCP server for AI assistants](#an-mcp-server-for-ai-assistants)
   - [Migrating from ModularEnigma Requests](#migrating-from-modularenigma-requests)
 - [Migrating from 1.x](#migrating-from-1x)
 - [Building from source](#building-from-source)
@@ -78,7 +79,7 @@ repository and dependency to your `pom.xml`:
     <dependency>
         <groupId>com.github.AnchorlightDev</groupId>
         <artifactId>StoneLib</artifactId>
-        <version>v2.4.0</version>
+        <version>v2.5.0</version>
     </dependency>
 </dependencies>
 ```
@@ -187,6 +188,7 @@ All packages live under `dev.anchorlight.stonelib`.
 | `map` | Images on maps. `ImageProcessor` fits a picture to a screen (cover, contain or stretch, with colour adjustments) and `TileSlicer` cuts it into 128x128 tiles; `MapImages` wraps both and adds PNG helpers and text cards. `RevisionMapRenderer` draws a tile and redraws only when its revision changes. `MapPool` keeps a screen's map ids stable across restarts through a `MapIdStore` you implement. `MapScreen` spawns the grid of item frames - on a wall or floating in mid-air - and swaps the maps they hold. |
 | `entity` | `EntityTags`, group, role and index tags in an entity's persistent data, so the displays and frames a plugin spawns can be found after a restart and orphans removed when what they belonged to is gone. |
 | `file` | `SafeFiles`: `resolveWithinRoot` refuses paths that escape a folder, `safeName` makes any string a boring file name, and atomic writes and moves. |
+| `mcp` | `McpServer`, a Model Context Protocol server that offers tools to AI assistants such as Claude Code, and `McpHttpHandler`, which puts it on a JDK `HttpServer` path as the Streamable HTTP transport with plain JSON replies. A bearer API key compared in constant time, browser origins refused, a body size cap. `McpTool` (name, description, read-only and destructive hints, availability per request), `McpSchema` for argument schemas, `McpArgs` for typed arguments and `McpResult` for text or structured replies. Stateless: no sessions or event streams. Uses Gson, which Paper bundles. |
 | `http` | `ApiClient`, an async JSON client that never throws, with `ConnectionHealth` and a bounded `RetryQueue` for delivery that survives an outage. `Request` / `RequestBuilder` / `Response` are a blocking request builder, API-compatible with ModularEnigma Requests. `SafeDownloader` fetches third-party URLs with SSRF checks on every redirect hop, a streaming size cap and a content-type allow list; `UrlSafety` holds the checks. |
 | `vanish` | `VanishStatus`, plugin-agnostic vanish detection via player metadata. `vanish.proxy.ProxyVanishStatus` is the Velocity side (PremiumVanish). |
 | `time` | `Durations`, player-facing duration formatting in three shapes: `clock` (`12:34`, `1:02:33`), `human` and `compact`. |
@@ -599,6 +601,51 @@ animator.appearAll(blocks, Collections.nCopies(blocks.size(), full), 10, 12); //
 animator.disappearAll(blocks, DisplayAnimator.BLOCK_CENTRE, 8, 12, true);     // shrink, then remove
 ```
 
+### An MCP server for AI assistants
+
+`McpServer` lets an AI assistant call your plugin's features as tools, over the
+[Model Context Protocol](https://modelcontextprotocol.io). Describe each tool, register it, and put
+the server on an HTTP path. Throw `McpToolException` to fail with a message the model reads and acts on.
+
+```java
+McpServer mcp = McpServer.builder("myplugin", version)
+        .title("My Plugin")
+        .instructions("Call get_status first. Ask before using tools that change the world.")
+        .listener((tool, ok, millis) -> logger.info("[MCP] " + tool + (ok ? "" : " (failed)")))
+        .build();
+
+mcp.register(McpTool.builder("give_kit")
+        .title("Give a kit")
+        .description("Gives a saved kit to an online player.")
+        .input(McpSchema.object()
+                .string("player", "The player's name", true)
+                .choice("kit", "Which kit", true, "starter", "builder")
+                .build())
+        .destructive()                                    // clients ask before calling
+        .availableWhen(() -> config.getBoolean("mcp.kits"))
+        .handler(args -> {
+            Player p = Bukkit.getPlayerExact(args.string("player"));
+            if (p == null) throw new McpToolException("That player is not online.");
+            return McpResult.text("Gave " + args.string("kit") + " to " + p.getName() + ".");
+        })
+        .build());
+
+HttpServer http = HttpServer.create(new InetSocketAddress(8080), 0);
+http.createContext("/mcp", McpHttpHandler.builder(mcp)
+        .enabledWhen(() -> config.getBoolean("mcp.enabled"))
+        .apiKey(() -> config.getString("mcp.apiKey"))
+        .build());
+http.start();
+```
+
+Clients connect with the key as a bearer token, for example
+`claude mcp add --transport http myplugin http://host:8080/mcp --header "Authorization: Bearer <key>"`.
+
+Tool handlers run on the HTTP thread. Hop to the main thread for anything that touches the world,
+and wait for the result before replying. Mark tools honestly: `readOnly()` for reads, `additive()`
+for edits that can be undone, and leave `destructive()` (the default) for anything that deletes data or
+changes what players see. The hints are how clients decide when to ask the person first.
+
 ### Migrating from ModularEnigma Requests
 
 `Request`, `RequestBuilder` and `Response` are ported from
@@ -623,6 +670,16 @@ Response response = Request.builder()
 JSON `Accept`/`Content-Type` defaults instead of duplicating them, exceptions keep their cause, and
 `Method` gains `PUT`, `PATCH` and `DELETE`. If you shade StoneLib with an include filter, add
 `dev/anchorlight/stonelib/http/Re*` (or `http/**`).
+
+## What's new in 2.5.0
+
+Everything here is additive; nothing breaks:
+
+- New `mcp` module: `McpServer`, `McpTool`, `McpSchema`, `McpArgs`, `McpResult` and
+  `McpHttpHandler` for offering plugin features to AI assistants over the Model Context Protocol.
+  See [An MCP server for AI assistants](#an-mcp-server-for-ai-assistants).
+
+If you shade StoneLib with an include filter, add `mcp/**` to use it.
 
 ## What's new in 2.4.0
 
@@ -713,7 +770,7 @@ about what the compiler must READ, and is independent of the Java 21 bytecode it
 mvn clean package
 ```
 
-This produces `target/StoneLib-2.4.0.jar` and a sources jar, and runs the test suite.
+This produces `target/StoneLib-2.5.0.jar` and a sources jar, and runs the test suite.
 
 - `paper-api` versions carry a `-stable` qualifier, so a Maven range like `[26.2.build,)` resolves
   to nothing. Pin an exact version.
